@@ -105,6 +105,9 @@ static struct jpeg_error_mgr *my_error_mgr(struct my_jpeg_error *err)
 	return &err->base;
 }
 
+/* 1920x1080: the most a scan decodes (see load_jpeg) */
+#define MAX_PIXELS (1920UL * 1080)
+
 int load_jpeg(struct quirc *q, const char *filename)
 {
 	FILE *infile = fopen(filename, "rb");
@@ -130,6 +133,21 @@ int load_jpeg(struct quirc *q, const char *filename)
 	jpeg_read_header(&dinfo, TRUE);
 	dinfo.output_components = 1;
 	dinfo.out_color_space = JCS_GRAYSCALE;
+	/* The picture is held at one byte a pixel and quirc works in that
+	 * buffer, so the picture's size is what a scan costs. A camera's
+	 * snapshot at its sensor's size can be more than a 64 MB board has
+	 * left once the streamer runs: 2560x1440 is 3.7 MB, and the kernel
+	 * killed qrscan for it. libjpeg scales as it decodes, in eighths,
+	 * so the largest scale that fits MAX_PIXELS is taken: 2560x1440
+	 * comes out 1920x1080, and a picture that already fits is decoded
+	 * as it is. */
+	dinfo.scale_denom = 8;
+	for (dinfo.scale_num = 8; dinfo.scale_num > 1; dinfo.scale_num--) {
+		jpeg_calc_output_dimensions(&dinfo);
+		if ((unsigned long)dinfo.output_width * dinfo.output_height <=
+		    MAX_PIXELS)
+			break;
+	}
 	jpeg_start_decompress(&dinfo);
 
 	if (dinfo.output_components != 1) {
