@@ -107,6 +107,12 @@ static struct jpeg_error_mgr *my_error_mgr(struct my_jpeg_error *err)
 
 int load_jpeg(struct quirc *q, const char *filename)
 {
+	return load_jpeg_scaled(q, filename, 1, 0);
+}
+
+int load_jpeg_scaled(struct quirc *q, const char *filename, int denom,
+		     int cut)
+{
 	FILE *infile = fopen(filename, "rb");
 	struct jpeg_decompress_struct dinfo;
 	struct my_jpeg_error err;
@@ -130,6 +136,8 @@ int load_jpeg(struct quirc *q, const char *filename)
 	jpeg_read_header(&dinfo, TRUE);
 	dinfo.output_components = 1;
 	dinfo.out_color_space = JCS_GRAYSCALE;
+	dinfo.scale_num = 1;
+	dinfo.scale_denom = denom;
 	jpeg_start_decompress(&dinfo);
 
 	if (dinfo.output_components != 1) {
@@ -147,6 +155,13 @@ int load_jpeg(struct quirc *q, const char *filename)
 		JSAMPROW row_pointer = image + y * dinfo.output_width;
 
 		jpeg_read_scanlines(&dinfo, &row_pointer, 1);
+	}
+
+	if (cut) {
+		size_t n = (size_t)dinfo.output_width * dinfo.output_height;
+
+		for (size_t i = 0; i < n; i++)
+			image[i] = image[i] < cut ? 0 : 255;
 	}
 
 	jpeg_finish_decompress(&dinfo);

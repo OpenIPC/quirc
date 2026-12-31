@@ -36,6 +36,11 @@ void dump_cells(const struct quirc_code *code);
  */
 int load_jpeg(struct quirc *q, const char *filename);
 
+/* The same at 1/denom of the size (1, 2, 4 or 8). With a cut other than 0,
+ * everything darker than it is made black and the rest white. */
+int load_jpeg_scaled(struct quirc *q, const char *filename, int denom,
+		     int cut);
+
 #ifdef __cplusplus
 }
 #endif
