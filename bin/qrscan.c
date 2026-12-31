@@ -52,31 +52,32 @@ static void add_result(struct result_info *sum, struct result_info *inf)
 	sum->decode_count += inf->decode_count;
 }
 
-static int scan_file(const char *path, const char *filename, struct result_info *info)
+/* The ways a picture is looked at, until a code is read. */
+static const struct {
+	int denom, cut;
+} passes[] = {
+	{1, 0},
+	/* A bright phone in a dim room: the white glows over the thin black
+	 * parts, which come out grey, above the threshold found for the room. */
+	{1, 200},
+	/* A camera's grain and sharpened edges average out at half the size. */
+	{2, 0},
+};
+
+static int scan_pass(const char *path, const char *filename, int pass,
+		     struct result_info *info)
 {
-	int (*loader)(struct quirc *, const char *);
-	int len = strlen(filename);
-	const char *ext;
-	int ret;
 	int i;
 
-	while (len >= 0 && filename[len] != '.')
-		len--;
-	ext = filename + len + 1;
-	if (strcasecmp(ext, "jpg") == 0 || strcasecmp(ext, "jpeg") == 0)
-		loader = load_jpeg;
-	else
-		return 0;
-
-	ret = loader(decoder, path);
-
-	if (ret < 0) {
+	if (load_jpeg_scaled(decoder, path, passes[pass].denom,
+			     passes[pass].cut) < 0) {
 		fprintf(stderr, "%s: load failed\n", filename);
 		return -1;
 	}
 
 	quirc_end(decoder);
 
+	info->decode_count = 0;
 	info->id_count = quirc_count(decoder);
 	for (i = 0; i < info->id_count; i++) {
 		struct quirc_code code;
@@ -94,6 +95,31 @@ static int scan_file(const char *path, const char *filename, struct result_info 
 			info->decode_count++;
 		}
 	}
+
+	return 0;
+}
+
+static int scan_file(const char *path, const char *filename, struct result_info *info)
+{
+	int len = strlen(filename);
+	const char *ext;
+	int i;
+
+	while (len >= 0 && filename[len] != '.')
+		len--;
+	ext = filename + len + 1;
+	if (strcasecmp(ext, "jpg") != 0 && strcasecmp(ext, "jpeg") != 0)
+		return 0;
+
+	info->decode_count = 0;
+	for (i = 0; i < sizeof(passes) / sizeof(passes[0]) && !info->decode_count; i++)
+		if (scan_pass(path, filename, i, info) < 0)
+			return -1;
+
+	/* Nothing read: report what was found in the picture as it is. */
+	if (!info->decode_count && !payload_only &&
+	    scan_pass(path, filename, 0, info) < 0)
+		return -1;
 
 	if (!payload_only) {
 		printf("  %-30s: %5d %5d\n", filename, info->id_count, info->decode_count);
