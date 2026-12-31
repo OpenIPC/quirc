@@ -116,6 +116,11 @@ static int scan_file(const char *path, const char *filename, struct result_info 
 		if (scan_pass(path, filename, i, info) < 0)
 			return -1;
 
+	/* Nothing read: report what was found in the picture as it is. */
+	if (!info->decode_count && !payload_only &&
+	    scan_pass(path, filename, 0, info) < 0)
+		return -1;
+
 	if (!payload_only) {
 		printf("  %-30s: %5d %5d\n", filename, info->id_count, info->decode_count);
 	}

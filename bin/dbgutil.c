@@ -117,7 +117,7 @@ int load_jpeg_scaled(struct quirc *q, const char *filename, int denom,
 	struct jpeg_decompress_struct dinfo;
 	struct my_jpeg_error err;
 	uint8_t *image;
-	int y;
+	int w, h, y;
 
 	if (!infile) {
 		perror("can't open input file");
@@ -146,10 +146,14 @@ int load_jpeg_scaled(struct quirc *q, const char *filename, int denom,
 		goto fail;
 	}
 
-	if (quirc_resize(q, dinfo.output_width, dinfo.output_height) < 0)
-		goto fail;
-
-	image = quirc_begin(q, NULL, NULL);
+	/* Resizing holds the old and the new picture at once, so don't do it
+	 * for a picture of the same size. */
+	image = quirc_begin(q, &w, &h);
+	if (w != dinfo.output_width || h != dinfo.output_height) {
+		if (quirc_resize(q, dinfo.output_width, dinfo.output_height) < 0)
+			goto fail;
+		image = quirc_begin(q, NULL, NULL);
+	}
 
 	for (y = 0; y < dinfo.output_height; y++) {
 		JSAMPROW row_pointer = image + y * dinfo.output_width;
