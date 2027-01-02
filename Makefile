@@ -25,6 +25,9 @@ libquirc.a: $(LIB_OBJ)
 .c.o:
 	$(CC) $(QUIRC_CFLAGS) -o $@ -c $<
 
+overflow_test: tests/overflow_test.o
+	$(CC) -o $@ tests/overflow_test.o $(LDFLAGS)
+
 install: libquirc.a
 	install -m 0644 libquirc.a $(DESTDIR)/usr/lib
 	install -m 0755 qrscan $(DESTDIR)/usr/sbin
@@ -38,3 +41,4 @@ clean:
 	rm -f */*.lo
 	rm -f libquirc.a
 	rm -f qrscan
+	rm -f overflow_test
