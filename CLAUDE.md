@@ -6,20 +6,24 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 OpenIPC's fork of [quirc](https://github.com/dlbeer/quirc), a dependency-free C QR-code recognition library, cut down for IP cameras: it builds only the static `libquirc.a` and `qrscan`, a command-line tool that reads QR codes from JPEG snapshots.
 
-`README.md` is still mostly upstream's. The demos, `qrtest`, `inspect`, `libquirc.so` and PNG support it describes were removed here; its "Library use" section is still accurate.
+`README.md` is still mostly upstream's. The demos, `qrtest`, `inspect`, `libquirc.so` and PNG support it describes were removed here; its "OpenIPC build", "Library use" and "Compile-time options" sections are accurate for this fork.
+
+`lib/` is the same as upstream's; fix library bugs there first where possible. Merge an upstream sync PR with a merge commit, never squash or rebase: the next sync needs the shared history.
 
 ## Commands
 
 ```sh
 make                  # libquirc.a and qrscan (qrscan needs the libjpeg headers)
 make libquirc.a       # library only, no libjpeg needed
+make overflow_test && ./overflow_test   # the only test: image size arithmetic, silent on success
 make clean
 make DESTDIR=... install   # run `make` first: install depends only on libquirc.a, but also copies qrscan
 ```
 
 - Cross-compile by setting `CC`, `AR`, `CFLAGS` and `LDFLAGS`. The Makefile calls plain `ranlib`, not a configurable one.
 - The Makefile does not track header dependencies: run `make clean` after changing a `.h` file or `CFLAGS`.
-- There is no test suite or linter. Check a change by running `qrscan` on JPEGs that contain QR codes:
+- Setting `CFLAGS` replaces the default `-O1 -Wall -fPIC`; repeat those flags when adding a `-D` option.
+- There is no linter, and `overflow_test` does not cover recognition or decoding. Check a change by running `qrscan` on JPEGs that contain QR codes:
 
 ```sh
 ./qrscan a.jpg b.jpg  # codes found / decoded per file, plus a total

@@ -30,6 +30,9 @@ The distribution comes with, in addition to the library, several test programs.
 While the core library is very portable, these programs have some additional
 dependencies as documented below.
 
+*Note*: the OpenIPC fork does not ship these programs, see
+[OpenIPC build](#openipc-build).
+
 ### quirc-demo
 
 This is an real-time demo which requires a camera and a graphical display. The
@@ -102,6 +105,24 @@ the default macros like CFLAGS from sys.mk can cause unintended effects.
 
 Installation
 ------------
+### OpenIPC build
+
+This fork keeps only the pieces used by OpenIPC, so the demo and test programs
+based on SDL, OpenCV and PNG are not shipped here (no `demo/`, `qrtest`,
+`inspect` or `libquirc.so`):
+
+* `make` builds the static library `libquirc.a` and the `qrscan` command-line
+  decoder (`bin/qrscan.c`), which needs only libjpeg.
+* `make overflow_test` builds the small internal size-arithmetic regression
+  test from `tests/overflow_test.c`; run it with `./overflow_test`.
+* `make install` installs `libquirc.a` into `$(DESTDIR)/usr/lib` and `qrscan`
+  into `$(DESTDIR)/usr/sbin`. Run `make` first: it does not build `qrscan`.
+
+### Upstream build
+
+The rest of this section describes upstream quirc. Of the targets listed below,
+this fork has only `libquirc.a` and `overflow_test`.
+
 To build the library and associated demos/tests, type `make`.
 
 Several options can be adjusted at compile time by passing additional arguments
@@ -121,19 +142,6 @@ are unable to build everything:
 * quirc-scanner
 * quirc-demo
 * quirc-demo-opencv
-
-### OpenIPC build
-
-This fork keeps only the pieces used by OpenIPC, so the demo and test programs
-based on SDL, OpenCV and PNG are not shipped here (no `demo/`, `qrtest`,
-`inspect` or `libquirc.so`):
-
-* `make` builds the static library `libquirc.a` and the `qrscan` command-line
-  decoder (`bin/qrscan.c`), which needs only libjpeg.
-* `make overflow_test` builds the small internal size-arithmetic regression
-  test from `tests/overflow_test.c`; run it with `./overflow_test`.
-* `make install` installs `libquirc.a` into `$(DESTDIR)/usr/lib` and `qrscan`
-  into `$(DESTDIR)/usr/sbin`.
 
 Library use
 -----------
@@ -259,8 +267,13 @@ particular use case.
 Each option is a C preprocessor macro. To set an option, add it to CFLAGS
 using `-DOPTION=VALUE` syntax, for example:
 ```bash
-make CFLAGS="-DQUIRC_MAX_REGIONS=65534"
+make clean
+make CFLAGS="-O1 -Wall -fPIC -DQUIRC_MAX_REGIONS=65534"
 ```
+
+Setting CFLAGS replaces the Makefile's default flags (`-O1 -Wall -fPIC`), so
+repeat the ones you want to keep. Run `make clean` first, because make does not
+rebuild existing objects when only the flags change.
 
 * `QUIRC_MAX_REGIONS`: If you need to decode "large" image files, set
    `QUIRC_MAX_REGIONS=65534`. Note that since this will increase the memory
